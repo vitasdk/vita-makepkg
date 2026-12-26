@@ -83,8 +83,9 @@ download_file() {
 }
 
 extract_file() {
-	local file=$1
+	local netfile=$1
 
+	local file=$(get_filename "$netfile")
 	local filepath=$(get_filepath "$file")
 	rm -f "$srcdir/${file}"
 	ln -s "$filepath" "$srcdir/"
@@ -96,13 +97,13 @@ extract_file() {
 	fi
 
 	# do not rely on extension for file type
-	local file_type=$(file -bizL "$file")
+	local file_type=$(file -S -bizL -- "$file")
 	local ext=${file##*.}
 	local cmd=''
 	case "$file_type" in
 		*application/x-tar*|*application/zip*|*application/x-zip*|*application/x-cpio*)
 			cmd="bsdtar" ;;
-		*application/x-gzip*)
+		*application/x-gzip*|*application/gzip*)
 			case "$ext" in
 				gz|z|Z) cmd="gzip" ;;
 				*) return;;
@@ -115,6 +116,11 @@ extract_file() {
 		*application/x-xz*)
 			case "$ext" in
 				xz) cmd="xz" ;;
+				*) return;;
+			esac ;;
+		*application/zstd*)
+			case "$ext" in
+				zst) cmd="zstd" ;;
 				*) return;;
 			esac ;;
 		*)
@@ -132,7 +138,7 @@ extract_file() {
 		$cmd -xf "$file" || ret=$?
 	else
 		rm -f -- "${file%.*}"
-		$cmd -dcf "$file" > "${file%.*}" || ret=$?
+		$cmd -dcf -- "$file" > "${file%.*}" || ret=$?
 	fi
 	if (( ret )); then
 		error "$(gettext "Failed to extract %s")" "$file"
