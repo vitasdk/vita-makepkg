@@ -120,7 +120,13 @@ extract_file() {
 			esac ;;
 		*application/zstd*)
 			case "$ext" in
-				zst) cmd="zstd" ;;
+				zst)
+					# bsdtar reads .tar.zst without needing the zstd program
+					if bsdtar -tf "$file" -q '*' &>/dev/null; then
+						cmd="bsdtar"
+					else
+						cmd="zstd"
+					fi ;;
 				*) return;;
 			esac ;;
 		*)
